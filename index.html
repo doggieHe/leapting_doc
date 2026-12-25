@@ -1,1084 +1,333 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GitHub文件浏览器</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- PDF.js库 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
-    <!-- Markdown解析库 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.0.2/marked.min.js"></script>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        :root {
-            --github-dark: #0d1117;
-            --github-darker: #010409;
-            --github-border: #30363d;
-            --github-blue: #58a6ff;
-            --github-green: #3fb950;
-            --github-purple: #bc8cff;
-            --github-text: #c9d1d9;
-            --github-text-light: #8b949e;
-            --transition: all 0.3s ease;
-        }
-
-        body, html {
-            height: 100%;
-            overflow: hidden;
-        }
-
-        body {
-            background: linear-gradient(135deg, #0d1117, #161b22, #0d1117);
-            color: var(--github-text);
-        }
-
-        .container {
-            display: flex;
-            height: 100vh;
-            max-width: 1600px;
-            margin: 0 auto;
-            background: var(--github-darker);
-            position: relative;
-        }
-
-        /* 头部样式 */
-        header {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 60px;
-            background: rgba(13, 17, 23, 0.95);
-            display: flex;
-            align-items: center;
-            padding: 0 20px;
-            z-index: 1000;
-            border-bottom: 1px solid var(--github-border);
-        }
-
-        .logo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .logo-icon {
-            font-size: 1.8rem;
-            color: var(--github-blue);
-        }
-
-        .logo-text {
-            font-size: 1.4rem;
-            font-weight: 600;
-            background: linear-gradient(45deg, var(--github-blue), var(--github-green));
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-        }
-
-        /* 侧边栏样式 */
-        .sidebar {
-            width: 350px; /* 修改为350px */
-            background: rgba(22, 27, 34, 0.95);
-            padding-top: 60px;
-            border-right: 1px solid var(--github-border);
-            overflow-y: auto;
-            height: 100%;
-        }
-
-        .sidebar-header {
-            padding: 15px 20px;
-            border-bottom: 1px solid var(--github-border);
-            font-weight: 600;
-            color: var(--github-blue);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            position: sticky;
-            top: 0;
-            background: rgba(22, 27, 34, 0.95);
-            z-index: 10;
-        }
-
-        .file-tree {
-            padding: 10px 0;
-        }
-
-        .folder {
-            padding: 8px 15px 8px 35px;
-            cursor: pointer;
-            position: relative;
-            color: var(--github-text);
-            font-size: 0.95rem;
-            display: flex;
-            align-items: center;
-        }
-
-        .folder i {
-            margin-right: 10px;
-            font-size: 1rem;
-            width: 18px;
-            color: var(--github-blue);
-        }
-
-        .folder:hover {
-            background: rgba(88, 166, 255, 0.1);
-        }
-
-        .file {
-            padding: 6px 15px 6px 55px;
-            cursor: pointer;
-            color: var(--github-text);
-            font-size: 0.9rem;
-            display: flex;
-            align-items: center;
-        }
-
-        .file:hover {
-            background: rgba(88, 166, 255, 0.1);
-        }
-
-        .file i {
-            margin-right: 10px;
-            font-size: 1rem;
-            width: 18px;
-        }
-
-        .file.image i {
-            color: #6f42c1;
-        }
-
-        .file.video i {
-            color: #e36209;
-        }
-
-        .file.pdf i {
-            color: #d73a49;
-        }
-
-        .file.excel i {
-            color: #28a745;
-        }
-
-        .file.word i {
-            color: #0366d6;
-        }
-
-        .file.text i {
-            color: #6a737d;
-        }
-
-        .file.markdown i {
-            color: #79b8ff;
-        }
-
-        .file.other i {
-            color: var(--github-text-light);
-        }
-
-        .sub-items {
-            max-height: 0;
-            overflow: hidden;
-            transition: max-height 0.3s ease;
-            margin-left: 15px; /* 子文件夹向右缩进 */
-            border-left: 1px solid rgba(88, 166, 255, 0.2); /* 添加缩进线 */
-        }
-
-        .sub-items.show {
-            max-height: 1000px;
-        }
-
-        .active-file {
-            background: rgba(88, 166, 255, 0.15);
-            border-left: 2px solid var(--github-blue);
-        }
-
-        /* 主内容区样式 */
-        .main-content {
-            flex: 1;
-            padding-top: 60px;
-            overflow-y: auto;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .file-header {
-            padding: 9px 20px; /* 修改为9px 20px */
-            border-bottom: 1px solid var(--github-border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: sticky;
-            top: 0;
-            background: rgba(13, 17, 23, 0.9);
-            z-index: 10;
-        }
-
-        .file-title {
-            font-size: 1.2rem;
-            color: var(--github-text);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .file-title i {
-            color: var(--github-blue);
-            font-size: 1.2rem;
-        }
-
-        .btn-download {
-            background: var(--github-green);
-            color: white;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            font-size: 0.9rem;
-        }
-
-        .btn-download:hover {
-            background: #2ea043;
-        }
-
-        .file-content {
-            flex: 1;
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            overflow: hidden;
-        }
-
-        .content-placeholder {
-            text-align: center;
-            color: var(--github-text-light);
-            padding: 20px;
-        }
-
-        .content-placeholder i {
-            font-size: 3rem;
-            margin-bottom: 15px;
-            color: var(--github-blue);
-        }
-
-        .content-placeholder h2 {
-            margin-bottom: 10px;
-            color: var(--github-text);
-            font-size: 1.5rem;
-        }
-
-        /* 文件预览样式 */
-        .image-preview {
-            max-width: 100%;
-            max-height: 80vh;
-            display: block;
-            margin: 0 auto;
-            border-radius: 6px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            object-fit: contain;
-        }
-
-        .video-preview {
-            width: 100%;
-            max-width: 800px;
-            height: auto;
-            max-height: 80vh;
-            display: block;
-            margin: 0 auto;
-            border-radius: 6px;
-            background: black;
-        }
-
-        .pdf-container {
-            width: 100%;
-            height: calc(100vh - 120px);
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .pdf-viewer {
-            width: 100%;
-            min-height: 100%;
-            display: flex;
-            justify-content: center;
-            flex-direction: column;
-            background: rgba(30, 35, 40, 0.8);
-            padding: 20px 0;
-        }
-
-        .pdf-canvas {
-            max-width: 100%;
-            height: auto !important;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-        }
-
-        .text-preview {
-            width: 100%;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-            background: rgba(30, 35, 40, 0.8);
-            border-radius: 6px;
-            white-space: pre-wrap;
-            font-family: monospace;
-            line-height: 1.6;
-            overflow: auto;
-            max-height: 80vh;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .markdown-preview {
-            width: 100%;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-            background: rgba(30, 35, 40, 0.8);
-            border-radius: 6px;
-            overflow: auto;
-            max-height: 80vh;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .markdown-preview h1, 
-        .markdown-preview h2, 
-        .markdown-preview h3 {
-            color: var(--github-blue);
-            margin: 1em 0 0.5em 0;
-            border-bottom: 1px solid var(--github-border);
-            padding-bottom: 0.3em;
-        }
-
-        .markdown-preview p {
-            margin: 1em 0;
-            line-height: 1.6;
-        }
-
-        .markdown-preview code {
-            background: rgba(0, 0, 0, 0.3);
-            padding: 0.2em 0.4em;
-            border-radius: 3px;
-            font-family: monospace;
-        }
-
-        .markdown-preview pre {
-            background: rgba(0, 0, 0, 0.3);
-            padding: 16px;
-            border-radius: 6px;
-            overflow: auto;
-        }
-
-        .markdown-preview pre code {
-            background: transparent;
-            padding: 0;
-        }
-
-        .markdown-preview a {
-            color: var(--github-blue);
-            text-decoration: none;
-        }
-
-        .markdown-preview a:hover {
-            text-decoration: underline;
-        }
-
-        .office-container {
-            width: 100%;
-            height: calc(100vh - 120px);
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .office-preview {
-            width: 100%;
-            min-height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            flex-direction: column;
-            padding: 20px;
-            background: rgba(30, 35, 40, 0.8);
-        }
-
-        .office-message {
-            text-align: center;
-            padding: 20px;
-            max-width: 600px;
-        }
-
-        .unsupported-file {
-            text-align: center;
-            padding: 30px;
-            width: 100%;
-        }
-
-        .unsupported-file i {
-            font-size: 2.5rem;
-            color: #e36209;
-            margin-bottom: 15px;
-        }
-
-        /* 加载动画 */
-        .loader {
-            display: inline-block;
-            width: 40px;
-            height: 40px;
-            border: 4px solid rgba(88, 166, 255, 0.3);
-            border-radius: 50%;
-            border-top: 4px solid var(--github-blue);
-            animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        /* 响应式设计 */
-        @media (max-width: 992px) {
-            .sidebar {
-                width: 300px;
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" id="themeColorMeta" content="#edf4fa">
+    <meta name="description" content="LEAPTING 资料库：浏览、预览和下载项目中的文档、图片、视频与证书资料。">
+    <meta name="color-scheme" content="light dark">
+    <title>LEAPTING 资料库</title>
+    <link rel="icon" type="image/png" href="./logo.png">
+    <script>
+        (function () {
+            var theme = 'light';
+            try {
+                var saved = localStorage.getItem('leapting-doc-theme');
+                if (saved === 'dark' || saved === 'light') {
+                    theme = saved;
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    theme = 'dark';
+                }
+            } catch (error) {
+                theme = 'light';
             }
-        }
-
-        @media (max-width: 768px) {
-            .container {
-                flex-direction: column;
+            document.documentElement.dataset.theme = theme;
+            var themeColorMeta = document.getElementById('themeColorMeta');
+            if (themeColorMeta) {
+                themeColorMeta.setAttribute('content', theme === 'dark' ? '#07111f' : '#edf4fa');
             }
-            
-            .sidebar {
-                width: 100%;
-                height: 40vh;
-                padding-top: 60px;
-            }
-            
-            .main-content {
-                height: 60vh;
-                padding-top: 0;
-            }
-            
-            .pdf-container,
-            .office-container {
-                height: calc(60vh - 60px);
-            }
-            
-            .file {
-                padding-left: 45px;
-            }
-            
-            .sub-items {
-                margin-left: 10px;
-            }
-            
-            .image-preview,
-            .video-preview {
-                max-height: 50vh;
-            }
-            
-            .text-preview,
-            .markdown-preview {
-                max-height: 50vh;
-            }
-        }
-    </style>
+        }());
+    </script>
+    <link rel="stylesheet" href="./styles.css">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.0.2/marked.min.js"></script>
+    <script defer src="./app.js"></script>
 </head>
 <body>
-    <div class="container">
-        <!-- 头部区域 -->
-        <header>
-            <div class="logo">
-                 <img style="width: 180px; height: 60px;" src="./logo.png" />
-                <div class="logo-text">文件浏览器</div>
-            </div>
-        </header>
+    <a class="skip-link" href="#mainContent">跳到主要内容</a>
 
-        <!-- 侧边导航栏 -->
-        <div class="sidebar">
-            <div class="sidebar-header">
-                <i class="fas fa-folder-open"></i>
-                <span id="repo-name">leapting_doc</span>
-            </div>
-            <div class="file-tree" id="file-tree">
-                <div class="content-placeholder" id="tree-placeholder">
-                    <i class="fas fa-folder-open"></i>
-                    <h2>文件浏览器</h2>
-                    <p>加载文件结构中...</p>
-                    <div class="loader" style="margin: 15px auto;"></div>
-                </div>
+    <svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+        <defs>
+            <symbol id="i-folder" viewBox="0 0 24 24">
+                <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h4.2l2 2h6.8A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5Z"/>
+            </symbol>
+            <symbol id="i-chevron-right" viewBox="0 0 24 24">
+                <path d="m9 18 6-6-6-6"/>
+            </symbol>
+            <symbol id="i-search" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m20 20-3.5-3.5"/>
+            </symbol>
+            <symbol id="i-x" viewBox="0 0 24 24">
+                <path d="M18 6 6 18M6 6l12 12"/>
+            </symbol>
+            <symbol id="i-sun" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>
+            </symbol>
+            <symbol id="i-moon" viewBox="0 0 24 24">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+            </symbol>
+            <symbol id="i-refresh" viewBox="0 0 24 24">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <path d="M21 3v6h-6"/>
+            </symbol>
+            <symbol id="i-download" viewBox="0 0 24 24">
+                <path d="M12 3v12"/>
+                <path d="m7 10 5 5 5-5"/>
+                <path d="M5 21h14"/>
+            </symbol>
+            <symbol id="i-external-link" viewBox="0 0 24 24">
+                <path d="M14 3h7v7"/>
+                <path d="M10 14 21 3"/>
+                <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>
+            </symbol>
+            <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+                <path d="M7 17 17 7M7 7h10v10"/>
+            </symbol>
+            <symbol id="i-book-open" viewBox="0 0 24 24">
+                <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2Z"/>
+                <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z"/>
+            </symbol>
+            <symbol id="i-clipboard-check" viewBox="0 0 24 24">
+                <rect x="5" y="4" width="14" height="17" rx="2"/>
+                <path d="M9 4V3h6v1"/>
+                <path d="m9 13 2 2 4-4"/>
+            </symbol>
+            <symbol id="i-graduation-cap" viewBox="0 0 24 24">
+                <path d="m22 9-10-5L2 9l10 5 10-5Z"/>
+                <path d="M6 11v5c3 2 9 2 12 0v-5"/>
+                <path d="M22 9v6"/>
+            </symbol>
+            <symbol id="i-cpu" viewBox="0 0 24 24">
+                <rect x="6" y="6" width="12" height="12" rx="2"/>
+                <rect x="9" y="9" width="6" height="6" rx="1"/>
+                <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
+            </symbol>
+            <symbol id="i-award" viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="5"/>
+                <path d="M8.5 12.5 7 22l5-3 5 3-1.5-9.5"/>
+            </symbol>
+            <symbol id="i-badge-check" viewBox="0 0 24 24">
+                <path d="m9 12 2 2 4-4"/>
+                <path d="M12 2.5 14.6 5l3.6.4.8 3.5 2.5 3.1-2.5 3.1-.8 3.5-3.6.4L12 21.5 9.4 19l-3.6-.4-.8-3.5L2.5 12 5 8.9l.8-3.5L9.4 5Z"/>
+            </symbol>
+            <symbol id="i-hard-drive" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M3 11h18"/>
+                <path d="M7 15h.01M11 15h2"/>
+            </symbol>
+            <symbol id="i-info" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 11v6"/>
+                <path d="M12 7h.01"/>
+            </symbol>
+            <symbol id="i-alert-triangle" viewBox="0 0 24 24">
+                <path d="M10.3 3.8 1.9 18a2 2 0 0 0 1.8 3h16.6a2 2 0 0 0 1.8-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/>
+                <path d="M12 9v4M12 17h.01"/>
+            </symbol>
+            <symbol id="i-file" viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                <path d="M14 2v6h6"/>
+            </symbol>
+            <symbol id="i-file-text" viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                <path d="M14 2v6h6"/>
+                <path d="M8 13h8M8 17h8M8 9h2"/>
+            </symbol>
+            <symbol id="i-image" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <circle cx="8.5" cy="9.5" r="1.5"/>
+                <path d="m21 15-4.5-4.5L6 21"/>
+            </symbol>
+            <symbol id="i-video" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="14" height="14" rx="2"/>
+                <path d="m17 10 4-2v8l-4-2Z"/>
+            </symbol>
+            <symbol id="i-table" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M3 10h18M3 15h18M9 4v16"/>
+            </symbol>
+            <symbol id="i-hash" viewBox="0 0 24 24">
+                <path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <header class="app-header">
+        <div class="header-inner">
+            <a class="brand" href="./" aria-label="LEAPTING 资料库">
+                <img class="brand-logo" src="./logo.png" alt="LEAPTING" width="127" height="46">
+                <span class="brand-divider" aria-hidden="true"></span>
+                <span class="brand-copy">
+                    <span class="brand-title">资料库</span>
+                    <span class="brand-sub">DOCUMENT LIBRARY</span>
+                </span>
+            </a>
+            <div class="header-actions">
+                <a class="repo-link" href="https://github.com/doggieHe/leapting_doc" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看 leapting_doc 仓库">
+                    <svg class="icon" aria-hidden="true"><use href="#i-external-link"></use></svg>
+                    <span>leapting_doc</span>
+                </a>
+                <button class="icon-button" id="refreshButton" type="button" aria-label="刷新资料目录" title="刷新资料目录">
+                    <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                </button>
+                <button class="icon-button" id="themeToggle" type="button" aria-label="切换到深色主题" title="切换到深色主题">
+                    <svg class="icon theme-icon theme-icon--to-dark" aria-hidden="true"><use href="#i-moon"></use></svg>
+                    <svg class="icon theme-icon theme-icon--to-light" aria-hidden="true"><use href="#i-sun"></use></svg>
+                </button>
             </div>
         </div>
+    </header>
 
-        <!-- 主内容区域 -->
-        <div class="main-content">
-            <div class="file-header">
-                <div class="file-title">
-                    <i class="fas fa-file"></i>
-                    <span id="file-name">选择文件预览</span>
+    <div class="app-frame">
+        <aside class="sidebar" id="fileSidebar" aria-label="文件目录">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <div class="sidebar-head">
+                <div>
+                    <p class="eyebrow">仓库目录</p>
+                    <h2 class="sidebar-title" id="sidebarTitle">leapting_doc</h2>
                 </div>
-                <div class="file-actions">
-                    <button class="btn-download" id="download-btn" disabled>
-                        <i class="fas fa-download"></i> 下载
+                <button class="icon-button sidebar-close" id="sidebarClose" type="button" aria-label="关闭文件目录" title="关闭文件目录">
+                    <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="search-field" role="search">
+                <label class="sr-only" for="fileSearch">搜索文件</label>
+                <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input id="fileSearch" type="search" placeholder="搜索文件名或路径…" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <kbd class="search-kbd" id="searchKbd" aria-hidden="true">/</kbd>
+                <button class="search-clear" id="clearSearch" type="button" aria-label="清除搜索" title="清除搜索" hidden>
+                    <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+
+            <div class="sidebar-meta" id="treeSummary" aria-live="polite">正在读取资料目录…</div>
+            <nav class="sidebar-body" id="sidebarBody" aria-label="资料目录树">
+                <ul class="file-tree" id="fileTree" aria-busy="true">
+                    <li class="tree-skeleton" aria-hidden="true"><span class="skeleton skeleton-dot"></span><span class="skeleton skeleton-line"></span></li>
+                    <li class="tree-skeleton" aria-hidden="true"><span class="skeleton skeleton-dot"></span><span class="skeleton skeleton-line"></span></li>
+                    <li class="tree-skeleton" aria-hidden="true"><span class="skeleton skeleton-dot"></span><span class="skeleton skeleton-line"></span></li>
+                    <li class="tree-skeleton" aria-hidden="true"><span class="skeleton skeleton-dot"></span><span class="skeleton skeleton-line"></span></li>
+                    <li class="tree-skeleton" aria-hidden="true"><span class="skeleton skeleton-dot"></span><span class="skeleton skeleton-line"></span></li>
+                    <li class="tree-skeleton" aria-hidden="true"><span class="skeleton skeleton-dot"></span><span class="skeleton skeleton-line"></span></li>
+                </ul>
+            </nav>
+            <div class="sidebar-foot" id="sidebarFoot" hidden>
+                <span class="sync-dot" aria-hidden="true"></span>
+                <span>目录已同步</span>
+                <span class="foot-divider" aria-hidden="true"></span>
+                <span id="footSize">—</span>
+            </div>
+        </aside>
+
+        <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+        <main class="workspace" id="mainContent" tabindex="-1">
+            <div class="workspace-bar">
+                <div class="workspace-location">
+                    <button class="directory-trigger" id="directoryButton" type="button" aria-controls="fileSidebar" aria-expanded="false">
+                        <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                        <span>文件目录</span>
                     </button>
+                    <nav class="breadcrumb" aria-label="当前位置">
+                        <ol class="breadcrumb-list" id="breadcrumbList">
+                            <li class="breadcrumb-item" aria-current="page"><span class="breadcrumb-current">资料库</span></li>
+                        </ol>
+                    </nav>
+                </div>
+                <div class="workspace-status" id="workspaceStatus" aria-live="polite">
+                    <span class="status-dot is-loading" id="statusDot" aria-hidden="true"></span>
+                    <span id="statusText">正在连接资料库…</span>
                 </div>
             </div>
-            
-            <div class="file-content" id="file-content">
-                <div class="content-placeholder" id="content-placeholder">
-                    <i class="fas fa-file-alt"></i>
-                    <h2>文件预览区</h2>
-                    <p>从左侧选择文件进行预览</p>
+
+            <section class="preview-panel" id="previewPanel" aria-label="文件预览">
+                <header class="preview-header" id="previewHeader" hidden>
+                    <div class="file-heading">
+                        <span class="file-badge" id="previewBadge" data-file-type="other" aria-hidden="true">
+                            <svg class="icon"><use id="previewBadgeIcon" href="#i-file"></use></svg>
+                        </span>
+                        <div class="file-heading-copy">
+                            <h1 class="file-name" id="fileName" tabindex="-1"></h1>
+                            <p class="file-meta" id="fileMeta"></p>
+                        </div>
+                    </div>
+                    <div class="file-actions">
+                        <a class="button button--primary" id="downloadButton" href="#" download>
+                            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                            <span>下载</span>
+                        </a>
+                    </div>
+                </header>
+
+                <div class="preview-content" id="previewContent">
+                    <section class="home-view" id="homeView" aria-labelledby="homeTitle">
+                        <div class="hero">
+                            <div class="hero-copy">
+                                <p class="hero-kicker"><span class="kicker-dot" aria-hidden="true"></span> LEAPTING 资料库</p>
+                                <h1 class="hero-title" id="homeTitle">所有资料，<span class="accent">一目了然。</span></h1>
+                                <p class="hero-text">浏览、预览并下载项目中的文档、图片和视频。从左侧目录开始，或直接选择常用分类。</p>
+                            </div>
+                            <div class="hero-art" aria-hidden="true">
+                                <span class="art-orbit art-orbit--one"></span>
+                                <span class="art-orbit art-orbit--two"></span>
+                                <div class="art-stack">
+                                    <div class="art-card art-card--back"></div>
+                                    <div class="art-card art-card--front">
+                                        <span class="art-mark">
+                                            <svg class="icon"><use href="#i-book-open"></use></svg>
+                                        </span>
+                                        <span class="art-label">LEAPTING DOCS</span>
+                                        <span class="art-lines"><span></span><span></span><span></span></span>
+                                    </div>
+                                </div>
+                                <span class="art-chip art-chip--pdf"><svg class="icon"><use href="#i-file-text"></use></svg></span>
+                                <span class="art-chip art-chip--video"><svg class="icon"><use href="#i-video"></use></svg></span>
+                                <span class="art-chip art-chip--image"><svg class="icon"><use href="#i-image"></use></svg></span>
+                            </div>
+                        </div>
+
+                        <div class="stats-row" aria-label="资料库概览">
+                            <div class="stat-card tone-blue">
+                                <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-folder"></use></svg></span>
+                                <div class="stat-copy">
+                                    <strong class="stat-value" id="statCategories">—</strong>
+                                    <span class="stat-label">资料分类</span>
+                                </div>
+                            </div>
+                            <div class="stat-card tone-teal">
+                                <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-file-text"></use></svg></span>
+                                <div class="stat-copy">
+                                    <strong class="stat-value" id="statFiles">—</strong>
+                                    <span class="stat-label">资料文件</span>
+                                </div>
+                            </div>
+                            <div class="stat-card tone-violet">
+                                <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-hard-drive"></use></svg></span>
+                                <div class="stat-copy">
+                                    <strong class="stat-value" id="statSize">—</strong>
+                                    <span class="stat-label">资料总体积</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="section-heading">
+                            <h2>按分类浏览</h2>
+                            <p>选择一个分类，在文件目录中查看</p>
+                        </div>
+                        <div class="category-grid" id="categoryGrid" aria-busy="true"></div>
+
+                        <p class="home-note">
+                            <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+                            <span>文件读取自 GitHub 仓库，浏览器内预览不会修改原始资料。</span>
+                        </p>
+                    </section>
+
+                    <div class="file-view" id="fileView" hidden></div>
                 </div>
-            </div>
-        </div>
+            </section>
+        </main>
     </div>
 
-    <script>
-        // 全局变量
-        const DEFAULT_REPO = "doggieHe/leapting_doc";
-        let currentFile = null;
-        let currentPdf = null;
+    <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="sr-only" id="liveRegion" aria-live="polite" aria-atomic="true"></div>
 
-        // DOM元素
-        const fileTreeEl = document.getElementById('file-tree');
-        const fileNameEl = document.getElementById('file-name');
-        const fileContentEl = document.getElementById('file-content');
-        const downloadBtn = document.getElementById('download-btn');
-        const treePlaceholder = document.getElementById('tree-placeholder');
-        const contentPlaceholder = document.getElementById('content-placeholder');
-
-        // 初始化
-        document.addEventListener('DOMContentLoaded', function() {
-            // 加载默认仓库
-            loadRepository(DEFAULT_REPO);
-            
-            // 注册事件监听器
-            downloadBtn.addEventListener('click', downloadCurrentFile);
-        });
-
-        // 加载仓库
-        async function loadRepository(repo) {
-            try {
-                // 获取仓库内容
-                const response = await fetch(`https://api.github.com/repos/${repo}/contents`);
-                if (!response.ok) {
-                    throw new Error(`GitHub API错误: ${response.status}`);
-                }
-                
-                const contents = await response.json();
-                renderFileTree(contents, 0); // 从层级0开始
-                
-                // 隐藏加载状态
-                treePlaceholder.style.display = 'none';
-                
-            } catch (error) {
-                console.error('加载仓库失败:', error);
-                fileTreeEl.innerHTML = `<div class="error" style="text-align: center; padding: 40px; color: #e36209;">
-                    <i class="fas fa-exclamation-triangle" style="font-size: 2rem; margin-bottom: 15px;"></i>
-                    <h3>加载仓库失败</h3>
-                    <p>${error.message}</p>
-                    <p>正在重试...</p>
-                </div>`;
-                
-                // 5秒后重试
-                setTimeout(() => {
-                    loadRepository(DEFAULT_REPO);
-                }, 5000);
-            }
-        }
-
-        // 渲染文件树
-        function renderFileTree(contents, level) {
-            // 过滤掉根目录下的文件，只显示文件夹
-            const folders = contents.filter(item => item.type === 'dir');
-            
-            if (folders.length === 0 && level === 0) {
-                fileTreeEl.innerHTML = `<div class="content-placeholder">
-                    <i class="fas fa-folder-open"></i>
-                    <h3>空仓库</h3>
-                    <p>没有找到任何文件夹</p>
-                </div>`;
-                return;
-            }
-            
-            folders.forEach(folder => {
-                // 文件夹元素
-                const folderEl = document.createElement('div');
-                folderEl.className = 'folder';
-                folderEl.innerHTML = `<i class="fas fa-folder"></i>${folder.name}`;
-                folderEl.dataset.path = folder.path;
-                
-                // 子项目容器
-                const subItemsEl = document.createElement('div');
-                subItemsEl.className = 'sub-items';
-                subItemsEl.style.marginLeft = `${15 + (level * 10)}px`; // 根据层级增加缩进
-                
-                // 添加加载指示器
-                const loader = document.createElement('div');
-                loader.className = 'loader';
-                loader.style.margin = '15px auto';
-                loader.style.display = 'none';
-                subItemsEl.appendChild(loader);
-                
-                // 文件夹点击事件
-                folderEl.addEventListener('click', async () => {
-                    folderEl.querySelector('i').className = folderEl.classList.contains('open') 
-                        ? 'fas fa-folder' 
-                        : 'fas fa-folder-open';
-                    
-                    folderEl.classList.toggle('open');
-                    subItemsEl.classList.toggle('show');
-                    
-                    // 如果子项已经加载过，不再重复加载
-                    if (subItemsEl.children.length > 1) return;
-                    
-                    // 显示加载状态
-                    loader.style.display = 'block';
-                    
-                    try {
-                        // 获取文件夹内容
-                        const response = await fetch(`https://api.github.com/repos/${DEFAULT_REPO}/contents/${folder.path}`);
-                        if (!response.ok) {
-                            throw new Error(`加载文件夹失败: ${response.status}`);
-                        }
-                        
-                        const folderContents = await response.json();
-                        
-                        // 移除加载器
-                        loader.style.display = 'none';
-                        
-                        // 添加文件和子文件夹
-                        folderContents.forEach(item => {
-                            if (item.type === 'file') {
-                                addFileItem(item, subItemsEl, level + 1);
-                            } else if (item.type === 'dir') {
-                                addFolderItem(item, subItemsEl, level + 1);
-                            }
-                        });
-                        
-                    } catch (error) {
-                        console.error('加载文件夹失败:', error);
-                        loader.style.display = 'none';
-                        
-                        const errorEl = document.createElement('div');
-                        errorEl.style.color = '#e36209';
-                        errorEl.style.padding = '15px';
-                        errorEl.style.textAlign = 'center';
-                        errorEl.innerHTML = `<i class="fas fa-exclamation-triangle"></i><p>加载失败</p>`;
-                        subItemsEl.appendChild(errorEl);
-                    }
-                });
-                
-                fileTreeEl.appendChild(folderEl);
-                fileTreeEl.appendChild(subItemsEl);
-            });
-        }
-
-        // 添加文件项
-        function addFileItem(item, parentEl, level) {
-            const fileType = getFileType(item.name);
-            const fileEl = document.createElement('div');
-            fileEl.className = `file ${fileType}`;
-            
-            // 根据文件类型设置图标
-            let iconClass;
-            switch(fileType) {
-                case 'image': iconClass = 'fa-image'; break;
-                case 'video': iconClass = 'fa-video'; break;
-                case 'pdf': iconClass = 'fa-file-pdf'; break;
-                case 'excel': iconClass = 'fa-file-excel'; break;
-                case 'word': iconClass = 'fa-file-word'; break;
-                case 'text': iconClass = 'fa-file-alt'; break;
-                case 'markdown': iconClass = 'fa-markdown'; break;
-                default: iconClass = 'fa-file';
-            }
-            
-            fileEl.innerHTML = `<i class="fas ${iconClass}"></i>${item.name}`;
-            fileEl.dataset.path = item.path;
-            fileEl.dataset.download = item.path;
-            fileEl.dataset.type = fileType;
-            fileEl.style.paddingLeft = `${35 + (level * 10)}px`; // 根据层级增加缩进
-            
-            fileEl.addEventListener('click', () => {
-                // 移除之前选中的文件
-                document.querySelectorAll('.file').forEach(el => {
-                    el.classList.remove('active-file');
-                });
-                
-                // 设置当前选中文件
-                fileEl.classList.add('active-file');
-                currentFile = {
-                    name: item.name,
-                    path: item.path,
-                    path: item.path,
-                    fileType: fileType
-                };
-                previewFile(currentFile);
-            });
-            
-            parentEl.appendChild(fileEl);
-        }
-
-        // 添加文件夹项
-        function addFolderItem(item, parentEl, level) {
-            const folderEl = document.createElement('div');
-            folderEl.className = 'folder';
-            folderEl.innerHTML = `<i class="fas fa-folder"></i>${item.name}`;
-            folderEl.dataset.path = item.path;
-            folderEl.style.paddingLeft = `${35 + (level * 10)}px`; // 根据层级增加缩进
-            
-            const subItemsEl = document.createElement('div');
-            subItemsEl.className = 'sub-items';
-            subItemsEl.style.marginLeft = `${5 + (level * 10)}px`; // 根据层级增加缩进
-            
-            // 添加加载指示器
-            const loader = document.createElement('div');
-            loader.className = 'loader';
-            loader.style.margin = '15px auto';
-            loader.style.display = 'none';
-            subItemsEl.appendChild(loader);
-            
-            folderEl.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                
-                folderEl.querySelector('i').className = folderEl.classList.contains('open') 
-                    ? 'fas fa-folder' 
-                    : 'fas fa-folder-open';
-                
-                folderEl.classList.toggle('open');
-                subItemsEl.classList.toggle('show');
-                
-                // 如果子项已经加载过，不再重复加载
-                if (subItemsEl.children.length > 1) return;
-                
-                // 显示加载状态
-                loader.style.display = 'block';
-                
-                try {
-                    // 获取文件夹内容
-                    const response = await fetch(`https://api.github.com/repos/${DEFAULT_REPO}/contents/${item.path}`);
-                    if (!response.ok) {
-                        throw new Error(`加载文件夹失败: ${response.status}`);
-                    }
-                    
-                    const folderContents = await response.json();
-                    
-                    // 移除加载器
-                    loader.style.display = 'none';
-                    
-                    // 添加文件和子文件夹
-                    folderContents.forEach(childItem => {
-                        if (childItem.type === 'file') {
-                            addFileItem(childItem, subItemsEl, level + 1);
-                        } else if (childItem.type === 'dir') {
-                            addFolderItem(childItem, subItemsEl, level + 1);
-                        }
-                    });
-                    
-                } catch (error) {
-                    console.error('加载文件夹失败:', error);
-                    loader.style.display = 'none';
-                    
-                    const errorEl = document.createElement('div');
-                    errorEl.style.color = '#e36209';
-                    errorEl.style.padding = '15px';
-                    errorEl.style.textAlign = 'center';
-                    errorEl.innerHTML = `<i class="fas fa-exclamation-triangle"></i><p>加载失败</p>`;
-                    subItemsEl.appendChild(errorEl);
-                }
-            });
-            
-            parentEl.appendChild(folderEl);
-            parentEl.appendChild(subItemsEl);
-        }
-
-        // 获取文件类型
-        function getFileType(fileName) {
-            const ext = fileName.split('.').pop().toLowerCase();
-            
-            if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) {
-                return 'image';
-            } else if (['mp4', 'webm', 'mov', 'avi'].includes(ext)) {
-                return 'video';
-            } else if (ext === 'pdf') {
-                return 'pdf';
-            } else if (['xls', 'xlsx', 'csv'].includes(ext)) {
-                return 'excel';
-            } else if (['doc', 'docx'].includes(ext)) {
-                return 'word';
-            } else if (['md', 'markdown'].includes(ext)) {
-                return 'markdown';
-            } else if (['txt', 'log', 'conf', 'ini'].includes(ext)) {
-                return 'text';
-            }
-            
-            return 'other';
-        }
-
-        // 预览文件
-        function previewFile(file) {
-            fileNameEl.textContent = file.name;
-            downloadBtn.disabled = false;
-            contentPlaceholder.style.display = 'none';
-            fileContentEl.innerHTML = '';
-            
-            // 清理之前的PDF实例
-            if (currentPdf) {
-                currentPdf.destroy();
-                currentPdf = null;
-            }
-            
-            switch (file.fileType) {
-                case 'image':
-                    previewImage(file);
-                    break;
-                case 'video':
-                    previewVideo(file);
-                    break;
-                case 'pdf':
-                    previewPDF(file);
-                    break;
-                case 'excel':
-                case 'word':
-                    previewOfficeFile(file);
-                    break;
-                case 'markdown':
-                    previewMarkdown(file);
-                    break;
-                case 'text':
-                    previewText(file);
-                    break;
-                default:
-                    previewUnsupportedFile(file);
-            }
-        }
-
-        // 预览图片
-        function previewImage(file) {
-            const img = document.createElement('img');
-            img.src = file.path;
-            img.alt = file.name;
-            img.className = 'image-preview';
-            img.onload = () => {
-                fileContentEl.appendChild(img);
-            };
-            img.onerror = () => {
-                fileContentEl.innerHTML = `
-                    <div class="unsupported-file">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <h3>无法加载图片</h3>
-                        <p>请尝试下载文件查看</p>
-                    </div>
-                `;
-            };
-        }
-
-        // 预览视频
-        function previewVideo(file) {
-            const videoContainer = document.createElement('div');
-            videoContainer.style.width = '100%';
-            videoContainer.style.display = 'flex';
-            videoContainer.style.justifyContent = 'center';
-            
-            const video = document.createElement('video');
-            video.src = file.path;
-            video.controls = true;
-            video.className = 'video-preview';
-            video.style.maxHeight = '80vh';
-            
-            videoContainer.appendChild(video);
-            fileContentEl.appendChild(videoContainer);
-        }
-
-        // 预览PDF（显示全部页面）
-function previewPDF(file) {
-    const container = document.createElement('div');
-    container.className = 'pdf-container';
-    
-    const viewer = document.createElement('div');
-    viewer.className = 'pdf-viewer';
-    container.appendChild(viewer);
-    
-    fileContentEl.appendChild(container);
-    
-    // 显示加载状态
-    const loader = document.createElement('div');
-    loader.className = 'loader';
-    loader.style.margin = '40px auto';
-    viewer.appendChild(loader);
-    
-    // 初始化PDF.js
-    pdfjsLib.getDocument(file.path).promise.then(pdf => {
-        currentPdf = pdf;
-        
-        // 移除加载器
-        loader.remove();
-        
-        // 渲染所有页面（从第1页到最后一页）
-        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-            renderPDFPage(pdf, pageNumber, viewer);
-        }
-        
-    }).catch(error => {
-        loader.remove();
-        viewer.innerHTML = `
-            <div class="unsupported-file">
-                <i class="fas fa-exclamation-circle"></i>
-                <h3>无法加载PDF</h3>
-                <p>${error.message}</p>
-                <p>请下载文件后使用本地应用打开</p>
-            </div>
-        `;
-    });
-}
-
-// 渲染PDF页面
-function renderPDFPage(pdf, pageNumber, container) {
-    pdf.getPage(pageNumber).then(page => {
-        const viewport = page.getViewport({ scale: 1.0 });
-        
-        // 计算适合容器宽度的缩放比例
-        const containerWidth = container.clientWidth - 40; // 减去padding
-        const scale = containerWidth / viewport.width;
-        const scaledViewport = page.getViewport({ scale });
-        
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        canvas.height = scaledViewport.height;
-        canvas.width = scaledViewport.width;
-        canvas.className = 'pdf-canvas';
-        // 为每个canvas添加页面间距
-        canvas.style.marginBottom = '20px';
-        
-        container.appendChild(canvas);
-        
-        const renderContext = {
-            canvasContext: context,
-            viewport: scaledViewport
-        };
-        
-        page.render(renderContext);
-    });
-}
-
-
-        // 预览Office文件
-        function previewOfficeFile(file) {
-            const container = document.createElement('div');
-            container.className = 'office-container';
-            
-            const preview = document.createElement('div');
-            preview.className = 'office-preview';
-            
-            const icon = document.createElement('i');
-            icon.className = file.fileType === 'excel' ? 'fas fa-file-excel' : 'fas fa-file-word';
-            icon.style.fontSize = '4rem';
-            icon.style.color = file.fileType === 'excel' ? '#28a745' : '#0366d6';
-            icon.style.marginBottom = '20px';
-            
-            const message = document.createElement('div');
-            message.className = 'office-message';
-            message.innerHTML = `
-                <h3>${file.name}</h3>
-                <p>由于网络限制，无法在线预览此文件</p>
-                <p>请下载后使用本地应用打开</p>
-            `;
-            
-            preview.appendChild(icon);
-            preview.appendChild(message);
-            container.appendChild(preview);
-            fileContentEl.appendChild(container);
-        }
-
-        // 预览Markdown文件
-        async function previewMarkdown(file) {
-            try {
-                const response = await fetch(file.path);
-                if (!response.ok) {
-                    throw new Error('加载文件失败');
-                }
-                
-                const markdownText = await response.text();
-                const htmlContent = marked.parse(markdownText);
-                
-                const container = document.createElement('div');
-                container.className = 'markdown-preview';
-                container.innerHTML = htmlContent;
-                
-                fileContentEl.appendChild(container);
-            } catch (error) {
-                console.error('加载Markdown失败:', error);
-                fileContentEl.innerHTML = `
-                    <div class="unsupported-file">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <h3>无法加载Markdown文件</h3>
-                        <p>请尝试下载文件查看</p>
-                    </div>
-                `;
-            }
-        }
-
-        // 预览文本文件
-        async function previewText(file) {
-            try {
-                const response = await fetch(file.path);
-                if (!response.ok) {
-                    throw new Error('加载文件失败');
-                }
-                
-                const textContent = await response.text();
-                
-                const container = document.createElement('div');
-                container.className = 'text-preview';
-                container.textContent = textContent;
-                
-                fileContentEl.appendChild(container);
-            } catch (error) {
-                console.error('加载文本文件失败:', error);
-                fileContentEl.innerHTML = `
-                    <div class="unsupported-file">
-                        <i class="fas fa-exclamation-circle"></i>
-                        <h3>无法加载文本文件</h3>
-                        <p>请尝试下载文件查看</p>
-                    </div>
-                `;
-            }
-        }
-
-        // 预览不支持的文件
-        function previewUnsupportedFile(file) {
-            fileContentEl.innerHTML = `
-                <div class="unsupported-file">
-                    <i class="fas fa-file-excel"></i>
-                    <h3>不支持的文件格式</h3>
-                    <p>无法预览 ${file.name} 文件</p>
-                    <p>请下载文件后使用本地应用打开</p>
-                </div>
-            `;
-        }
-
-        // 下载当前文件
-        function downloadCurrentFile() {
-            if (currentFile) {
-                const link = document.createElement('a');
-                link.href = currentFile.path;
-                link.download = currentFile.name;
-                link.target = '_blank';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            }
-        }
-    </script>
+    <noscript>
+        <div style="position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--ink);text-align:center;">
+            资料库需要启用 JavaScript 才能读取并预览文件，请在浏览器设置中启用后刷新页面。
+        </div>
+    </noscript>
 </body>
 </html>
